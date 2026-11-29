@@ -72,7 +72,7 @@ A cloned voice is a recording of a real person. The loader refuses any cloned vo
 
 ## What is not covered yet
 
-- No login and no roles. The server listens on `127.0.0.1` by default. Set `AEGIS_API_TOKEN` before exposing it, and put a real login in front before using it on a shared network.
+- No login and no roles. The server listens on `127.0.0.1` by default. Set `AEGIS_API_TOKEN` before exposing it: every API call except `/api/config` (the health check) then needs `Authorization: Bearer <token>`, reads included. The live feed (`/api/incidents/{id}/stream`) also accepts the token as the `aegis_token` cookie, because the browser's `EventSource` cannot send headers; the screen sets that cookie with `SameSite=Strict` on `/api/incidents` only. Put a real login in front before using it on a shared network. The name on a go / no-go is still what the screen sends.
 - The injection filter is pattern matching. It will miss clever wording. The allowlist, the defender and the human go are what hold when it does.
 - The audit log proves that lines were not edited. It does not stop someone deleting the whole file; ship it to a log system for that.
 - Cloud model calls send incident data (metrics, log lines, change history) to the provider you choose. Quarantined lines are never sent.

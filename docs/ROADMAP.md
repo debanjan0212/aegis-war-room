@@ -1,12 +1,12 @@
 # The long-term goal
 
-Where Aegis is going: from one repository and ten agents today, to a small family of repositories and about twenty-two agents that a client can run on their own systems.
+Where Aegis is going: from ten agents in one running repository today, to a family of repositories and about twenty-two agents that a client can run on their own systems. All ten repositories of the family exist on GitHub. Four of them hold working code, one holds the shared checks, and five hold only their name so far.
 
 | | Today | The goal |
 |---|---|---|
-| Repositories | 1 | 9, plus one private configuration repository per client |
+| Repositories | 10 on GitHub: the war room runs incidents; `aegis-web`, `aegis-deploy` and `aegis-infra` give sign-in and a cluster; `aegis-pipelines` has the shared checks; five are placeholders | 10, plus one private configuration repository per client |
 | Agents | 10 | 22, in seven squads |
-| Branches | `main` only; short-lived branches merge into it by pull request | the same in every repository |
+| Branches | `main` only, in every repository; short-lived branches merge into it by pull request | the same |
 | How agents talk | function calls inside one process | separate services speaking open protocols (A2A between agents, MCP to tools) |
 | Where it runs | your laptop | Kubernetes, deployed by GitOps |
 
@@ -53,46 +53,53 @@ flowchart TB
 
 ## The repositories
 
-| # | Repository | What lives there | Add it when |
+All ten exist on GitHub. A placeholder holds only a README until its trigger is met; then its code moves in.
+
+| # | Repository | What lives there | Today, and when the rest moves in |
 |---|---|---|---|
-| 1 | `aegis-war-room` | The orchestrator: incident flow, go / no-go, API, audit log. Today it holds everything | Exists now |
-| 2 | `aegis-web` | The screen and the voice | A second front end appears (a Slack or Teams app), or someone works on the screen full time |
-| 3 | `aegis-deploy` | Helm chart, settings per environment, GitOps. The one place that says which version of everything runs where | Aegis first runs on a shared cluster |
-| 4 | `aegis-contracts` | The shapes agents exchange (finding, plan, verdict, decision), the model toggle, telemetry. The shared library every agent uses | Agents move out of the core repository |
-| 5 | `aegis-agents` | The agents, grouped by squad, each released on its own | A second person or team writes agents |
-| 6 | `aegis-connectors` | One MCP server per outside system: Prometheus, logs, Kubernetes, Argo CD, Datadog, PagerDuty, Slack. Read and write servers are separate | The third connector is written |
-| 7 | `aegis-guard` | The defender's policy engine and policy packs, Code Guard, the Patch agent, the red-team drill, compliance evidence | A second product (Argus, for example) wants the same guard |
-| 8 | `aegis-pipelines` | The CI and security workflows, written once and called by every repository | The third repository exists. Copied pipelines drift apart |
-| 9 | `aegis-evals` | Recorded incidents and scoring: which model and which prompt handle them best. Blocks a release that scores worse | The second cloud model is in real use |
-| + | `aegis-config-<client>` (private) | One client's runbooks, policy, voices and connector settings. Mounted at run time | The first client. Their data never enters the public code |
+| 1 | `aegis-war-room` | The orchestrator: incident flow, go / no-go, API, audit log. Today it also holds every agent, the screen and the voices | Working code |
+| 2 | `aegis-web` | The console: a Next.js app where people sign in once through Keycloak, and an admin invites people on the People page and decides who can change things and who can only look. The war-room screen and voice move here later | Working code: sign-in and People. The screen moves in when a second front end appears (a Slack or Teams app), or someone works on the screen full time |
+| 3 | `aegis-deploy` | What Argo CD installs on the Aegis clusters, and in the end the one place that says which version of everything runs where | Working code: Keycloak on your own machine (Docker Compose, realm `aegis`, groups `admin` and `read`) and a script that creates users from a file. Charts and environments come when Aegis first runs on a shared cluster |
+| 4 | `aegis-infra` | Creates a Kubernetes cluster and puts Argo CD on it, with OpenTofu and Terragrunt: kind on a laptop, bare metal (Talos), AKS, GKE or EKS | Working code |
+| 5 | `aegis-contracts` | The shapes agents exchange (finding, plan, verdict, decision), the model toggle, telemetry. The shared library every agent uses | Placeholder. Code moves in when agents move out of the core repository |
+| 6 | `aegis-agents` | The agents, grouped by squad, each released on its own | Placeholder. Code moves in when a second person or team writes agents |
+| 7 | `aegis-connectors` | One MCP server per outside system: Prometheus, logs, Kubernetes, Argo CD, Datadog, PagerDuty, Slack. Read and write servers are separate | Placeholder. Code moves in when the third connector is written |
+| 8 | `aegis-guard` | The defender's policy engine and policy packs, Code Guard, the Patch agent, the red-team drill, compliance evidence | Placeholder. Code moves in when a second product (Argus, for example) wants the same guard |
+| 9 | `aegis-pipelines` | The CI and security workflows, written once for every repository to call | Working code, released as `v0.1.0` |
+| 10 | `aegis-evals` | Recorded incidents and scoring: which model and which prompt handle them best. Blocks a release that scores worse | Placeholder. Code moves in when the second cloud model is in real use |
+| + | `aegis-config-<client>` (private) | One client's runbooks, policy, voices and connector settings. Mounted at run time | Not created. Comes with the first client. Their data never enters the public code |
 
 ### In what order
 
 | Phase | When | Repositories | Agents |
 |---|---|---|---|
-| 0. Hackathon | Now | 1 | 10 |
-| 1. First hosted demo | A client can open it in a browser | 3: add `aegis-web`, `aegis-deploy` | 15 |
-| 2. Platform | Agents run as separate services | 8: add contracts, agents, connectors, guard, pipelines | 18 |
-| 3. Product | A paying client | 9 plus client config: add `aegis-evals` | 22 |
+| 0. Hackathon | Done | 1 | 10 |
+| 1. First hosted demo | A client can open it in a browser. Under way: sign-in, Keycloak and the cluster exist; the war room is not deployed yet | 4: add `aegis-web`, `aegis-deploy`, `aegis-infra` | 15 |
+| 2. Platform | Agents run as separate services | 9: add contracts, agents, connectors, guard, pipelines | 18 |
+| 3. Product | A paying client | 10 plus client config: add `aegis-evals` | 22 |
 
-## Branches: one main branch in every repository
+## Branches and releases
 
-Every repository has one long-lived branch, `main`, and short-lived branches that merge into it. Learn it once, use it everywhere.
+What is true today:
+
+- **Every repository has one long-lived branch, `main`.** Short-lived branches start from it and merge back into it by pull request. `aegis-war-room` used Gitflow until 29 November 2026; its `develop` branch is merged into `main` and retired.
+- **Only `aegis-pipelines` has a release tag** (`v0.1.0`). No other repository tags its merges yet, `aegis-war-room` included.
+- **Each repository has one ruleset, on `main`:** changes only by pull request with one approval, and no force pushes or deletion. No ruleset requires status checks, so a red `ci` or `security` run does not block a merge by itself.
 
 | Branch | What it holds | Starts from | Merges into | Deploys to |
 |---|---|---|---|---|
-| `main` | The latest working code. Always passes CI. Releases are tags on it (`v1.4.0`) | | | The dev environment on every merge; production from a release tag |
+| `main` | The latest working code. It should always pass CI. Releases are tags on it (`v1.4.0`) | | | The dev environment on every merge; production from a release tag |
 | `feature/<name>` or `fix/<name>` | One piece of work | `main` | `main`, by pull request | |
 
-The rules, the same in every repository:
+The rules:
 
-1. Nobody pushes straight to `main`. Every change is a pull request.
-2. A pull request needs the `ci` and `security` checks green, and one approval from someone other than its author once there is a second maintainer.
-3. Changes to the policy file, the security code or the pipelines need the owner's approval (`.github/CODEOWNERS`).
+1. Every change to `main` is a pull request with one approval; the ruleset enforces this.
+2. Where a repository has `ci` and `security` workflows, they run on every pull request and should be green before merging. Making them required checks in the rulesets is still to do.
+3. In `aegis-war-room`, `.github/CODEOWNERS` names the owner for the policy file, the security code and the pipelines. The rulesets do not require a code-owner review yet.
 4. Versions follow semantic versioning: breaking change, new feature, fix.
 5. Dependabot opens its pull requests against `main`. A security fix for something already live is an ordinary `fix/` branch, released with a patch tag.
 
-### How the repositories stay in step
+### How the repositories will stay in step
 
 - Each repository releases on its own. A tag on `main` builds a versioned image or package.
 - `aegis-deploy` pins the version of each piece per environment. Promoting from dev to staging to production is a pull request there, and rolling back is reverting it.

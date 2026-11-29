@@ -167,6 +167,12 @@ aegis serve --host 0.0.0.0
 echo "http://<your computer's IP address>:8000/?token=$AEGIS_API_TOKEN"
 ```
 
+With the token set, every API call except `/api/config` (the health check) needs it, reads included. The screen keeps the token from the link for that browser tab, sends it as `Authorization: Bearer <token>`, and also sets it as an `aegis_token` cookie on `/api/incidents` (`SameSite=Strict`), because the browser's live feed (`EventSource`) cannot send headers. Only the live feed accepts the cookie. Scripts send the header:
+
+```bash
+curl -H "Authorization: Bearer $AEGIS_API_TOKEN" http://<host>:8000/api/incidents
+```
+
 Anyone who opens that link can start a drill and press go, so share it only with the people in the room. There is no login yet. Do not put this on the public internet.
 
 ## How an incident flows
@@ -272,7 +278,7 @@ docs/                 PLAN.md (hackathon day), ROADMAP.md (the long-term goal), 
 
 ## Where this is going
 
-One repository and ten agents today. The long-term goal is nine repositories and about twenty-two agents in seven squads, each added only when it is needed. The repositories, the branch rules, every agent and how they work together are in [`docs/ROADMAP.md`](docs/ROADMAP.md). How to build each repository, step by step, is in [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+Ten agents in this repository today. The family has ten repositories on GitHub, five of them still placeholders, and the long-term goal is about twenty-two agents in seven squads, each added only when it is needed. The repositories, the branch rules, every agent and how they work together are in [`docs/ROADMAP.md`](docs/ROADMAP.md). How to build each repository, step by step, is in [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 
 ## What is not done yet
 
@@ -281,7 +287,7 @@ Being straight about the edges:
 - **Only the laptop model has answered for real.** `qwen2.5:7b` on an Apple M4 Pro played all three scenarios. The Azure and Bedrock clients build and accept the structured answers, but no cloud call has been made yet. Vertex needs your Google login before it can even be built. Run `aegis models --test` for every model you plan to show.
 - **Live mode is tested against a stand-in Prometheus and a real flag file, not a running shop.** Watching, metrics, flags, the fix and the re-check work end to end against the stand-in; logs and traces from the live shop are not wired.
 - **Voice cloning is not installed.** The voice menu, the folder layout and the consent check are there. The engine that speaks in a recorded person's voice is the next step.
-- **No login.** It listens on your own machine only. `AEGIS_API_TOKEN` protects the API for scripts; a real login is needed before this goes on a shared network.
+- **No login.** It listens on your own machine only. `AEGIS_API_TOKEN` protects every API call except the health check, reads and the live feed included; a real login is needed before this goes on a shared network.
 - **Incidents live in memory.** Restarting the server forgets open incidents. The audit log on disk survives.
 
 The order these get done in is in [`docs/PLAN.md`](docs/PLAN.md). Where it goes after that is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
