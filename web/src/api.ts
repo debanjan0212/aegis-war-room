@@ -8,6 +8,11 @@ if (fromUrl) {
   history.replaceState(null, "", location.pathname); // keep the token out of the address bar and history
 }
 const token = sessionStorage.getItem("aegis_token");
+// EventSource cannot send an Authorization header, so the live feed reads the same token from a cookie.
+if (token) {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `aegis_token=${encodeURIComponent(token)}; Path=/api/incidents; SameSite=Strict${secure}`;
+}
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const reply = await fetch(path, {

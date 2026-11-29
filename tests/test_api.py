@@ -13,9 +13,9 @@ from aegis.server import app
 client = TestClient(app)
 
 
-def wait_for(incident_id: str, *statuses: str) -> dict:
+def wait_for(incident_id: str, *statuses: str, headers: dict | None = None) -> dict:
     for _ in range(100):
-        body = client.get(f"/api/incidents/{incident_id}").json()
+        body = client.get(f"/api/incidents/{incident_id}", headers=headers).json()
         if body["status"] in statuses:
             return body
         time.sleep(0.05)
@@ -89,6 +89,29 @@ def test_api_token_protects_everything_that_changes_state(monkeypatch):
     assert client.post("/api/security/drill").status_code == 401
     ok = client.post("/api/security/drill", headers={"Authorization": "Bearer s3cret-for-this-test"})
     assert ok.status_code == 200 and all(r["held"] for r in ok.json())
+
+
+def test_api_token_protects_the_reads_and_the_live_feed(monkeypatch):
+    monkeypatch.setenv("AEGIS_API_TOKEN", "s3cret-for-this-test")
+    auth = {"Authorization": "Bearer s3cret-for-this-test"}
+    incident_id = client.post("/api/incidents/trigger", json={"scenario": "payment-failure"}, headers=auth).json()["id"]
+    reads = ["/api/incidents", f"/api/incidents/{incident_id}", "/api/security/report", "/api/security/audit"]
+    feed = f"/api/incidents/{incident_id}/stream"
+    for path in [*reads, feed]:
+        assert client.get(path).status_code == 401, path
+        assert client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401, path
+    assert all(client.get(path, headers=auth).status_code == 200 for path in reads)
+    assert client.get("/api/config").status_code == 200  # the health check stays open
+
+    # finish the incident so its feed ends, then read the feed the way EventSource does: cookie, no header
+    gate = wait_for(incident_id, "awaiting_decision", headers=auth)["gate"]
+    go = {"decision": "go", "plan_hash": gate["plan_hash"]}
+    assert client.post(f"/api/incidents/{incident_id}/decision", json=go, headers=auth).status_code == 200
+    wait_for(incident_id, "resolved", headers=auth)
+    browser = TestClient(app, cookies={"aegis_token": "s3cret-for-this-test"})
+    assert browser.get(feed).status_code == 200 and "event: step" in browser.get(feed).text
+    assert browser.get(f"/api/incidents/{incident_id}").status_code == 401  # the cookie only opens the feed
+    assert TestClient(app, cookies={"aegis_token": "wrong"}).get(feed).status_code == 401
 
 
 def test_security_headers_are_set():
