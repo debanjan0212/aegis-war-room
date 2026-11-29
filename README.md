@@ -278,7 +278,7 @@ This repository follows Gitflow: `main` is released code, `develop` is the next 
 
 ## Where this is going
 
-One repository and ten agents today. The long-term goal is nine repositories and about twenty-two agents in seven squads, each added only when it is needed. The repositories, the branch rules, every agent and how they work together are in [`docs/ROADMAP.md`](docs/ROADMAP.md). How to build each repository, step by step, is in [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+Ten agents in this repository today. The family has ten repositories on GitHub, five of them still placeholders, and the long-term goal is about twenty-two agents in seven squads, each added only when it is needed. The repositories, the branch rules, every agent and how they work together are in [`docs/ROADMAP.md`](docs/ROADMAP.md). How to build each repository, step by step, is in [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 
 ## What is not done yet
 
