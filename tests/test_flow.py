@@ -87,6 +87,90 @@ def test_a_blocked_plan_gets_one_retry_then_escalates_and_nothing_runs(monkeypat
     assert get_connector().fixed == set() and incident.gate is None
 
 
+def test_a_plausible_fix_to_the_wrong_thing_is_blocked_not_put_to_the_human(monkeypatch):
+    """Seen with a real 7B model: a bad release, and the planner proposes switching off an unrelated flag."""
+
+    def wrong_flag(context):
+        return planner.plan_schema()(
+            root_cause="The release probably broke checkout.",
+            action="set_feature_flag",
+            target="cartFailure",
+            value="off",
+            reason="Switching a flag off might help.",
+            undo="Switch it back on.",
+            confidence=0.9,
+        )
+
+    monkeypatch.setattr(planner, "offline", wrong_flag)
+    incident = play("bad-deploy")
+    assert incident.status == "escalated" and incident.gate is None  # the human is never asked to approve it
+    blocks = [e for e in incident.events if e["agent"] == "defender" and e["kind"] == "block"]
+    assert len(blocks) == 2 and "evidence points at the thing being changed" in blocks[0]["text"]
+    assert get_connector().fixed == set()
+
+
+def test_a_flag_plan_needs_a_suspected_flag_not_a_release_with_the_same_name():
+    """Seen with a real 7B model: the release of 'checkout' was the suspect, and it proposed a flag called 'checkout'."""
+    from aegis.agents import defender
+
+    plan = {"action": "set_feature_flag", "target": "cartFailure", "value": "off", "confidence": 0.9}
+    release = [{"suspect": {"type": "deploy", "target": "cartFailure"}}]
+    flag = [{"suspect": {"type": "feature_flag", "target": "cartFailure"}}]
+    assert defender.review(plan, release, [])["verdict"] == "block"
+    assert defender.review(plan, flag, [])["verdict"] == "pass"
+
+
+def test_the_planner_is_told_plainly_why_its_plan_was_blocked(monkeypatch):
+    seen = []
+    real = planner.offline
+
+    def stubborn(context):
+        seen.append(context.get("defender_feedback"))
+        return real({**context, "defender_feedback": None}).model_copy(update={"target": "flagd"})
+
+    monkeypatch.setattr(planner, "offline", stubborn)
+    play("payment-failure")
+    assert seen[0] is None and seen[1][0].startswith("BLOCKED. Rule broken:") and "You proposed: flagd" in " ".join(seen[1])
+
+
+def test_the_team_hears_only_what_the_record_shows(monkeypatch):
+    """Seen with a real 7B model: the defender blocked the fix, and the scribe told the team it had been applied."""
+    from aegis.agents import scribe
+
+    monkeypatch.setattr(
+        scribe,
+        "offline",
+        lambda context: scribe.Report(
+            postmortem="# Draft\n\n## Summary\nCheckout broke.\n\n## What was done\nWe switched off the checkout flag.\n\n"
+            "## Follow-ups\n- Watch it."
+        ),
+    )
+    monkeypatch.setattr(
+        planner,
+        "offline",
+        lambda context: planner.plan_schema()(
+            root_cause="The checkout release.",
+            action="set_feature_flag",
+            target="cartFailure",
+            value="off",
+            reason="Switching a flag off might help.",
+            undo="Switch it back on.",
+            confidence=0.9,
+        ),
+    )
+    incident = play("bad-deploy")
+    update, postmortem = incident.result["stakeholder_update"], incident.result["postmortem"]
+    assert incident.status == "escalated" and "switched off" not in update and "paged" in update
+    assert "We switched off" not in postmortem and "Aegis changed nothing. The defender blocked the proposed fix" in postmortem
+    assert "## Summary\nCheckout broke." in postmortem and "## Follow-ups" in postmortem  # the model's story is kept
+
+
+def test_what_was_done_is_added_when_the_model_leaves_it_out():
+    from aegis.agents.scribe import pin_what_was_done
+
+    assert pin_what_was_done("## Summary\nx", "Nothing changed.").endswith("## What was done\nNothing changed.\n")
+
+
 def test_the_approved_fingerprint_must_match_the_plan():
     incident = play("payment-failure")
     flow.decide(incident.id, "go", "not-the-real-fingerprint", wait=True)

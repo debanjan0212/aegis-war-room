@@ -25,7 +25,18 @@ export type Voice = {
   pitch?: number;
 };
 export type Scenario = { id: string; title: string; story: string };
-export type Config = { assistant: string; source: string; models: Model[]; default_model: string; scenarios: Scenario[]; voices: Voice[] };
+export type Config = {
+  assistant: string;
+  operator: string; // who the assistant greets; empty means ask once
+  source: string;
+  models: Model[];
+  default_model: string;
+  scenarios: Scenario[];
+  voices: Voice[];
+  watch_every: number; // seconds between automatic looks at the live system; 0 = off
+};
+export type Talk = { intent: string; scenario: string; agent: string; reply: string; answered_by: string };
+export type IncidentRow = { id: string; title: string; status: string; created: number; service: string };
 
 export type ScanReport = {
   summary: string;
