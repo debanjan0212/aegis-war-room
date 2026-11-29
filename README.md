@@ -268,7 +268,7 @@ docs/                 PLAN.md (hackathon day), ROADMAP.md (the long-term goal), 
 
 ## Branches
 
-This repository follows Gitflow: `main` is released code, `develop` is the next release, and every change is a pull request into `develop`. The steps are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+`main` is the only long-lived branch. Every change is a short-lived branch from `main` and a pull request into `main`, and releases are tags on `main`. The steps are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Where this is going
 

@@ -2,16 +2,15 @@
 
 ## Branches
 
-This repository follows Gitflow. The full picture, for every repository in the family, is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+`main` is the only long-lived branch. The same rules hold in every repository in the family; see [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-- `main` holds released code only. Every commit on it is a tagged release.
-- `develop` holds the next release. It always passes CI.
-- Nobody pushes straight to either. Every change is a pull request.
+- `main` holds the latest working code. It always passes CI. Releases are tags on it.
+- Every change is a short-lived branch from `main` and a pull request back into `main`. Nobody pushes to `main` directly.
 
 ## A normal change
 
 ```bash
-git checkout develop && git pull
+git checkout main && git pull
 git checkout -b feature/short-name
 
 # ... make the change ...
@@ -20,19 +19,20 @@ make check                      # lint, tests, the code scan and the security dr
 git push -u origin feature/short-name
 ```
 
-Open a pull request **into `develop`**. It needs the `ci` and `security` checks green. Once there is a second maintainer it also needs one approval from someone other than the author. Changes to `config/policy.yaml`, `aegis/security/` or `.github/` need the owner's approval.
+Open a pull request **into `main`**. It needs the `ci` and `security` checks green. Once there is a second maintainer it also needs one approval from someone other than the author. Changes to `config/policy.yaml`, `aegis/security/` or `.github/` need the owner's approval.
 
 ## A release
 
-```bash
-git checkout -b release/0.2.0 develop     # only fixes from here on
-```
+Tag the commit on `main` that you are releasing:
 
-Open a pull request into `main`. After it merges: tag it (`v0.2.0`), then merge `main` back into `develop`.
+```bash
+git checkout main && git pull
+git tag v0.2.0 && git push origin v0.2.0
+```
 
 ## An urgent fix to what is live
 
-Branch `hotfix/short-name` from `main`, open a pull request into `main`, tag the patch version, then merge `main` back into `develop`.
+The same as a normal change: branch `fix/short-name` from `main`, open a pull request into `main`, then tag the patch version.
 
 ## What every change must keep true
 

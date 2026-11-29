@@ -6,7 +6,7 @@ Where Aegis is going: from one repository and ten agents today, to a small famil
 |---|---|---|
 | Repositories | 1 | 9, plus one private configuration repository per client |
 | Agents | 10 | 22, in seven squads |
-| Branches | `main` and `develop` (Gitflow) | the same Gitflow in every repository |
+| Branches | `main` only; short-lived branches merge into it by pull request | the same in every repository |
 | How agents talk | function calls inside one process | separate services speaking open protocols (A2A between agents, MCP to tools) |
 | Where it runs | your laptop | Kubernetes, deployed by GitOps |
 
@@ -75,25 +75,22 @@ flowchart TB
 | 2. Platform | Agents run as separate services | 8: add contracts, agents, connectors, guard, pipelines | 18 |
 | 3. Product | A paying client | 9 plus client config: add `aegis-evals` | 22 |
 
-## Branches: Gitflow in every repository
+## Branches: one main branch in every repository
 
-Every repository has the same two long-lived branches and the same three short-lived kinds. Learn it once, use it everywhere.
+Every repository has one long-lived branch, `main`, and short-lived branches that merge into it. Learn it once, use it everywhere.
 
 | Branch | What it holds | Starts from | Merges into | Deploys to |
 |---|---|---|---|---|
-| `main` | Released code only. Every commit is a tagged release (`v1.4.0`) | | | Production |
-| `develop` | The next release. Always passes CI | | | The dev environment, on every merge |
-| `feature/<name>` | One piece of work | `develop` | `develop`, by pull request | |
-| `release/<version>` | A release being steadied. Fixes only, no new features | `develop` | `main` (then tagged), and back into `develop` | Staging |
-| `hotfix/<name>` | An urgent fix to what is live | `main` | `main` (then tagged), and back into `develop` | Production |
+| `main` | The latest working code. Always passes CI. Releases are tags on it (`v1.4.0`) | | | The dev environment on every merge; production from a release tag |
+| `feature/<name>` or `fix/<name>` | One piece of work | `main` | `main`, by pull request | |
 
 The rules, the same in every repository:
 
-1. Nobody pushes straight to `main` or `develop`. Every change is a pull request.
+1. Nobody pushes straight to `main`. Every change is a pull request.
 2. A pull request needs the `ci` and `security` checks green, and one approval from someone other than its author once there is a second maintainer.
 3. Changes to the policy file, the security code or the pipelines need the owner's approval (`.github/CODEOWNERS`).
 4. Versions follow semantic versioning: breaking change, new feature, fix.
-5. Dependabot opens its pull requests against `develop`. A security fix for something already live goes through a `hotfix/` branch.
+5. Dependabot opens its pull requests against `main`. A security fix for something already live is an ordinary `fix/` branch, released with a patch tag.
 
 ### How the repositories stay in step
 
