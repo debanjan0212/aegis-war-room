@@ -86,6 +86,8 @@ The same skeleton everywhere, so anyone who knows one repository knows them all.
 
 **Settings to apply on day one**
 
+What is applied today is less than this. Every repository has one ruleset, on `main` only: changes by pull request with one approval, and no force pushes or deletion. No ruleset requires the `ci` or `security` checks, and only `aegis-war-room` has a `develop` branch, which is unprotected. The list and table below are the target.
+
 1. Create `develop` from `main`.
 2. Protect both branches (table below).
 3. Turn on Dependabot alerts, secret scanning with push protection, and private vulnerability reporting.
@@ -150,17 +152,20 @@ Then, in order:
 
 ## Part 2. The repositories, one by one
 
+All ten repositories exist on GitHub. `aegis-war-room`, `aegis-web`, `aegis-deploy` and `aegis-infra` hold working code, and `aegis-pipelines` holds the shared checks (`v0.1.0`, the family's only release tag). `aegis-contracts`, `aegis-guard`, `aegis-connectors`, `aegis-agents` and `aegis-evals` hold only a README until their code moves in. Only `aegis-war-room` has a `develop` branch.
+
 | # | Repository | Phase | What it publishes | Relative size |
 |---|---|---|---|---|
 | 1 | `aegis-war-room` | 0 | An image: the orchestrator | Large (the Part 1 work) |
-| 2 | `aegis-web` | 1 | An image: the screen | Small, mostly a move |
-| 3 | `aegis-deploy` | 1 | Nothing. It is the record of what runs where | Medium |
-| 4 | `aegis-pipelines` | 2 | Reusable workflows | Small |
-| 5 | `aegis-contracts` | 2 | A Python package and TypeScript types | Medium |
-| 6 | `aegis-guard` | 2 | A Python package, a command, a CI workflow | Medium |
-| 7 | `aegis-connectors` | 2 | One image per MCP server | Large, grows with every system |
-| 8 | `aegis-agents` | 2 | One image, run once per squad | Large |
-| 9 | `aegis-evals` | 3 | Score reports | Medium |
+| 2 | `aegis-web` | 1 | An image: the console (sign-in and People today), and later the screen | Small, mostly a move |
+| 3 | `aegis-deploy` | 1 | Nothing. It is what Argo CD installs, and the record of what runs where | Medium |
+| 4 | `aegis-infra` | 1 | Nothing. It creates the clusters and puts Argo CD on them | Medium |
+| 5 | `aegis-pipelines` | 2 | Reusable workflows | Small |
+| 6 | `aegis-contracts` | 2 | A Python package and TypeScript types | Medium |
+| 7 | `aegis-guard` | 2 | A Python package, a command, a CI workflow | Medium |
+| 8 | `aegis-connectors` | 2 | One image per MCP server | Large, grows with every system |
+| 9 | `aegis-agents` | 2 | One image, run once per squad | Large |
+| 10 | `aegis-evals` | 3 | Score reports | Medium |
 | + | `aegis-config-<client>` | 3 | Nothing. Private settings | Small per client |
 
 Sizes compare the repositories with each other. They are not dates.
@@ -194,9 +199,11 @@ aegis-war-room/
 
 **Done when.** A new agent can be added to the family without a change in this repository.
 
-### 2.2 `aegis-web`: the screen and the voice
+### 2.2 `aegis-web`: the console, then the screen and the voice
 
 **Purpose.** Everything a person sees and hears.
+
+**Today.** A Next.js console. People sign in once through Keycloak (from `aegis-deploy`). An admin invites people on the People page and puts each one in `admin` (can change things) or `read` (can only look). The war-room screen has not moved yet; the plan below is how it does.
 
 **Prerequisites.** API `v1` with its `openapi.yaml`; login working; one web address for screen and API (through the ingress) so the browser needs no cross-site exceptions.
 
@@ -223,7 +230,9 @@ aegis-web/
 
 ### 2.3 `aegis-deploy`: what runs where
 
-**Purpose.** The single answer to "which version of everything is running in each environment?". Argo CD makes the cluster match it.
+**Purpose.** What Argo CD installs on the Aegis clusters, and the single answer to "which version of everything is running in each environment?". Argo CD makes the cluster match it.
+
+**Today.** Sign-in only: Keycloak on your own machine with Docker Compose (realm `aegis`, groups `admin` and `read`), a screen to manage users, and `make users`, which creates users from a file and sends each an invite. The charts and environments below are still to come.
 
 **Prerequisites.** A cluster, Argo CD, ingress and certificates, the secrets operator, Postgres, and at least one published image.
 
@@ -249,11 +258,19 @@ aegis-web: 1.2.1
 aegis-agents: 0.9.3
 ```
 
-**Branches.** The dev cluster follows `develop`. Staging and production follow `main`. When any repository publishes a release, its pipeline opens a pull request here that updates `environments/dev/versions.yaml`. Promoting to staging or production is a pull request that edits that environment's file.
+**Branches.** The dev cluster follows `develop` (`aegis-deploy` has only `main` today). Staging and production follow `main`. When any repository publishes a release, its pipeline opens a pull request here that updates `environments/dev/versions.yaml`. Promoting to staging or production is a pull request that edits that environment's file.
 
 **Done when.** Reverting a commit here rolls an environment back, and nobody deploys by hand.
 
-### 2.4 `aegis-pipelines`: the checks, written once
+### 2.4 `aegis-infra`: the clusters
+
+**Purpose.** Creates a Kubernetes cluster and puts Argo CD on it, so everything after that comes from Git through `aegis-deploy`.
+
+**Today.** Working, with OpenTofu and Terragrunt. One cluster module per place (kind on a laptop, bare metal with Talos Linux, AKS, GKE, EKS) gives back a name and a kubeconfig. One platform module takes that kubeconfig and installs Argo CD, so it does not care where the cluster runs.
+
+**Depends on.** Nothing in the family. `aegis-deploy` depends on it for a cluster with Argo CD.
+
+### 2.5 `aegis-pipelines`: the checks, written once
 
 **Purpose.** Every repository runs the same lint, tests, scans and release steps by calling this one. Build it first in phase 2, so each new repository starts with it.
 
@@ -283,7 +300,7 @@ jobs:
 
 **Done when.** Each repository's workflows are a few lines that only call this one, and changing a scanner's version is one pull request in one place.
 
-### 2.5 `aegis-contracts`: the shared language
+### 2.6 `aegis-contracts`: the shared language
 
 **Purpose.** The shapes every piece exchanges, the model toggle and the telemetry setup. If two repositories must agree on something, it lives here.
 
@@ -310,7 +327,7 @@ aegis-contracts/
 
 **Open decision.** Whether this is a new repository or these pieces grow inside `agent-harness-sdk`.
 
-### 2.6 `aegis-guard`: the defender's home
+### 2.7 `aegis-guard`: the defender's home
 
 **Purpose.** Everything that says no: the policy engine, the injection filter, approvals, the audit chain, Code Guard, and later the Patch, Red Team and Compliance agents. Separate so it can protect other products too, and so changes to it get the closest review.
 
@@ -337,7 +354,7 @@ aegis-guard/
 
 **Done when.** The orchestrator and the executor get every allow-or-refuse answer from this package, and a client's policy file can be checked with `aegis-guard validate` before it is deployed.
 
-### 2.7 `aegis-connectors`: the hands and eyes
+### 2.8 `aegis-connectors`: the hands and eyes
 
 **Purpose.** One MCP server per outside system. Reading and changing are separate servers with separate credentials.
 
@@ -362,7 +379,7 @@ aegis-connectors/
 
 **Done when.** No agent holds a credential for an outside system, investigators cannot reach the `actions` server at the network level, and the simulator can replace any real server in a test.
 
-### 2.8 `aegis-agents`: the squads
+### 2.9 `aegis-agents`: the squads
 
 **Purpose.** The agents, grouped by squad, each with one job.
 
@@ -389,7 +406,7 @@ aegis-agents/
 
 **Done when.** Each squad runs as its own service with its own identity, a squad can be released without releasing the others, and the six conditions in `ROADMAP.md` hold for every agent.
 
-### 2.9 `aegis-evals`: the scoreboard
+### 2.10 `aegis-evals`: the scoreboard
 
 **Purpose.** Recorded incidents with known right answers. Every model and prompt change is replayed against them, and a worse score blocks the release.
 
@@ -406,7 +423,7 @@ aegis-evals/
 
 **Done when.** "Which model should this client use?" is answered with a table, and a prompt change that makes things worse cannot merge.
 
-### 2.10 `aegis-config-<client>`: one client's settings (private)
+### 2.11 `aegis-config-<client>`: one client's settings (private)
 
 **Purpose.** Everything specific to one client, kept out of the shared code.
 
@@ -433,7 +450,8 @@ aegis-config-<client>/
 ```mermaid
 flowchart LR
     prep[The eight changes in 1.1] --> web[aegis-web]
-    prep --> deploy[aegis-deploy]
+    infra[aegis-infra] --> deploy[aegis-deploy]
+    prep --> deploy
     deploy --> pipelines[aegis-pipelines]
     pipelines --> contracts[aegis-contracts]
     contracts --> guard[aegis-guard]
