@@ -9,8 +9,9 @@ import logging
 import threading
 import time
 from contextlib import asynccontextmanager
+from urllib.parse import unquote
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -71,10 +72,21 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Aegis War Room", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 
+def _same(given: str, expected: str) -> bool:
+    return hmac.compare_digest(given.encode(), expected.encode())
+
+
 def guard(authorization: str = Header("")) -> None:
-    """If AEGIS_API_TOKEN is set, every request that changes something must carry it."""
+    """If AEGIS_API_TOKEN is set, every API call except /api/config (the health check) must carry it, reads included."""
     token = env("AEGIS_API_TOKEN")
-    if token and not hmac.compare_digest(authorization, f"Bearer {token}"):
+    if token and not _same(authorization, f"Bearer {token}"):
+        raise HTTPException(401, "missing or wrong API token")
+
+
+def stream_guard(authorization: str = Header(""), aegis_token: str = Cookie("")) -> None:
+    """The browser's EventSource cannot send headers, so the live feed also takes the token from the aegis_token cookie."""
+    token = env("AEGIS_API_TOKEN")
+    if token and not (_same(authorization, f"Bearer {token}") or _same(unquote(aegis_token), token)):
         raise HTTPException(401, "missing or wrong API token")
 
 
@@ -189,7 +201,7 @@ def alerts(body: dict) -> dict:
     return {"ids": [_open(_normalise(alert), model).id for alert in firing]}
 
 
-@app.get("/api/incidents")
+@app.get("/api/incidents", dependencies=[Depends(guard)])
 def incidents() -> list[dict]:
     rows = sorted(store.INCIDENTS.values(), key=lambda i: i.created, reverse=True)
     return [
@@ -204,12 +216,12 @@ def _find(incident_id: str) -> store.Incident:
     return store.INCIDENTS[incident_id]
 
 
-@app.get("/api/incidents/{incident_id}")
+@app.get("/api/incidents/{incident_id}", dependencies=[Depends(guard)])
 def incident(incident_id: str) -> dict:
     return _find(incident_id).public()
 
 
-@app.get("/api/incidents/{incident_id}/stream")
+@app.get("/api/incidents/{incident_id}/stream", dependencies=[Depends(stream_guard)])
 async def stream(incident_id: str, request: Request) -> StreamingResponse:
     """Live feed (server-sent events): one 'step' per agent message, 'status' whenever the state changes."""
     current = _find(incident_id)
@@ -277,7 +289,7 @@ def security_scan(body: ModelChoice) -> dict:
     return {"status": "running"}
 
 
-@app.get("/api/security/report")
+@app.get("/api/security/report", dependencies=[Depends(guard)])
 def security_report() -> dict:
     return _scan
 
@@ -287,7 +299,7 @@ def security_drill() -> list[dict]:
     return drill.run()
 
 
-@app.get("/api/security/audit")
+@app.get("/api/security/audit", dependencies=[Depends(guard)])
 def security_audit() -> dict:
     ok, detail = store.verify_audit()
     return {"ok": ok, "detail": detail}

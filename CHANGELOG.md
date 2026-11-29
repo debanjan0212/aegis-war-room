@@ -4,6 +4,7 @@ Every release, newest first. Versions follow semantic versioning.
 
 ## Unreleased
 
+- **`AEGIS_API_TOKEN` now protects the reads too:** the incident list, each incident, its live feed, the code scan report and the audit check. Before, only calls that change something needed it. The live feed also accepts the token as the `aegis_token` cookie the screen sets, because `EventSource` cannot send headers. `/api/config` stays open as the health check.
 - **OpenTelemetry for the war room's own agents:** set `OTEL_EXPORTER_OTLP_ENDPOINT` and every incident is sent as two traces in the GenAI conventions (investigate, then act), with a span per agent, per model question (with token counts) and for the approved or refused change. Prompts and answers are never recorded. Tested in `tests/test_telemetry.py`, and against Themis in its ecosystem tests.
 - **A model on your laptop:** a "Local model" entry in the model toggle, through Ollama. No cloud, no key. `pip install -e ".[local]"`, a table in the README for which model fits your memory.
 - **`aegis models --test`** (`make models`): asks every ready model one tiny question in the same fixed shape the agents use, and says ANSWERED or FAILED with the reason. `aegis models` alone says what each model is still missing.
