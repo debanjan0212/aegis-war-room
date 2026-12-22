@@ -20,6 +20,7 @@ import shutil
 import subprocess  # nosec B404 - runs the fixed scanner commands below, never text from a user or a model
 import sys
 import time
+from datetime import date
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -43,6 +44,10 @@ SECRET_PATTERNS = [
         re.compile(r"""(?i)\b(api[_-]?key|secret|token|passwd|password)\b\s*[:=]\s*["'][^"'\s${}<>]{12,}["']"""),
     ),
 ]
+# Known problems we live with for now, each with a last day. They stay in the report as "low". One counts in full
+# again after its last day, or as soon as a fixed version exists.
+# orjson: no fixed version yet. Only langsmith and langgraph-sdk bring it in, and the war room does not call it itself.
+ACCEPTED_UNTIL = dict.fromkeys(["PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"], date(2027, 1, 31))
 SKIP_DIRS = {".git", ".venv", "node_modules", "dist", "__pycache__", ".ruff_cache", ".pytest_cache"}
 SKIP_FILES = {"package-lock.json", "requirements.lock"}
 
@@ -76,17 +81,22 @@ def _pip_audit(root: Path) -> list[dict]:
         command += ["-r", "requirements.lock", "--require-hashes", "--disable-pip"]
     done = _run(command, root)
     report = json.loads(done.stdout)  # pip-audit prints JSON even when it finds problems
-    return [
-        _finding(
-            "python",
-            "high",
-            f"{dep['name']} {dep['version']} has a known vulnerability ({vuln['id']})",
-            "requirements.lock",
-            f"Upgrade {dep['name']} to {', '.join(vuln['fix_versions']) or 'a fixed version when one exists'}",
-        )
-        for dep in report["dependencies"]
-        for vuln in dep.get("vulns", [])
-    ]
+    out = []
+    for dep in report["dependencies"]:
+        for vuln in dep.get("vulns", []):
+            until = ACCEPTED_UNTIL.get(vuln["id"])
+            accepted = until and date.today() <= until and not vuln["fix_versions"]
+            out.append(
+                _finding(
+                    "python",
+                    "low" if accepted else "high",
+                    f"{dep['name']} {dep['version']} has a known vulnerability ({vuln['id']})"
+                    + (f", accepted until {until}" if accepted else ""),
+                    "requirements.lock",
+                    f"Upgrade {dep['name']} to {', '.join(vuln['fix_versions']) or 'a fixed version when one exists'}",
+                )
+            )
+    return out
 
 
 def _npm_audit(root: Path) -> list[dict]:
