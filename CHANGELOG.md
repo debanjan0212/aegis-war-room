@@ -4,6 +4,8 @@ Every release, newest first. Versions follow semantic versioning.
 
 ## Unreleased
 
+- **Accepted for now:** four known problems in orjson 3.13.0, which has no fixed version. They show as low till 31 January 2027, and fail the scan again after that day or as soon as a fix is out.
+- **Dependabot is quieter:** one pull request a month per kind of dependency. New major versions are moved by hand.
 - **Fixes:** the hexagon grid behind the screen shows again (the page's own security policy was blocking it), the quick-ask chips are big enough for a finger, and filelock is 4.7.0 (known vulnerabilities in 4.2.10).
 - **`AEGIS_API_TOKEN` now protects the reads too:** the incident list, each incident, its live feed, the code scan report and the audit check. Before, only calls that change something needed it. The live feed also accepts the token as the `aegis_token` cookie the screen sets, because `EventSource` cannot send headers. `/api/config` stays open as the health check.
 - **OpenTelemetry for the war room's own agents:** set `OTEL_EXPORTER_OTLP_ENDPOINT` and every incident is sent as two traces in the GenAI conventions (investigate, then act), with a span per agent, per model question (with token counts) and for the approved or refused change. Prompts and answers are never recorded. Tested in `tests/test_telemetry.py`, and against Themis in its ecosystem tests.

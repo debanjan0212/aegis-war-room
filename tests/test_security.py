@@ -1,5 +1,9 @@
 """The defender's rules, the injection filter, the drill, the code guard and the model toggle."""
 
+import json
+from datetime import date
+from types import SimpleNamespace
+
 import pytest
 
 from aegis.agents import codeguard
@@ -92,6 +96,17 @@ def test_code_guard_finds_a_planted_secret_and_an_unpinned_action(tmp_path):
     secrets, pins = codeguard._secrets(tmp_path), codeguard._pipeline(tmp_path)
     assert [f["where"] for f in secrets] == ["settings.py:1"] and "AKIA" not in str(secrets)
     assert len(pins) == 1 and "actions/checkout@v4" in pins[0]["title"]
+
+
+def test_an_accepted_problem_counts_again_after_its_day_or_once_fixed(tmp_path, monkeypatch):
+    def audit(until, fixed_in):
+        report = {"dependencies": [{"name": "x", "version": "1", "vulns": [{"id": "V-1", "fix_versions": fixed_in}]}]}
+        monkeypatch.setattr(codeguard, "ACCEPTED_UNTIL", {"V-1": until})
+        monkeypatch.setattr(codeguard, "_run", lambda *_: SimpleNamespace(stdout=json.dumps(report)))
+        return codeguard._pip_audit(tmp_path)[0]["severity"]
+
+    assert audit(date.max, []) == "low"
+    assert audit(date.max, ["2"]) == audit(date.min, []) == "high"
 
 
 def test_code_guard_reports_a_scanner_that_cannot_run(tmp_path, monkeypatch):

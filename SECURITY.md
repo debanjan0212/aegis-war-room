@@ -53,9 +53,11 @@ The rules are in code and in [`config/policy.yaml`](config/policy.yaml), not in 
 
 The Code Guard agent runs the first five from one command, `aegis scan`, so the screen, your terminal and CI share one definition of "clean". A scanner that cannot run counts as a failure, never as a pass.
 
-Fixes: Dependabot opens a pull request for every dependency, base image and pinned action that has an update. Code Guard prints the fix next to each finding.
+Fixes: Dependabot opens one pull request a month per kind of dependency, and one at once for a security fix. Code Guard prints the fix next to each finding.
 
 Suppressions are rare and each one says why: three `# nosec` comments in [`aegis/agents/codeguard.py`](aegis/agents/codeguard.py), where the agent starts the scanners with fixed command lists.
+
+Accepted for now, till 31 January 2027: four known problems in `orjson` 3.13.0, which has no fixed version yet. Only `langsmith` and `langgraph-sdk` bring it in, and the war room does not call it itself. The scan still lists them as low. It fails again after that day, or as soon as a fixed version is out (`ACCEPTED_UNTIL` in the same file).
 
 ## Turn these on in the GitHub repository settings
 
