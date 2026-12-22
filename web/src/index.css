@@ -150,6 +150,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
   background: rgb(79 243 255 / 0.05);
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
+@media (pointer: coarse) { .chip { min-height: 44px; } } /* a finger needs more room than a mouse */
 .chip:hover:not(:disabled) { background: rgb(79 243 255 / 0.16); color: white; }
 
 /* The microphone: an orb that rings while it listens. */
