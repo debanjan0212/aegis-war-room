@@ -76,6 +76,11 @@ def test_a_malformed_webhook_is_ignored_not_a_crash():
     assert client.get("/api/incidents").json() == []
 
 
+def test_the_security_policy_lets_the_screen_draw_its_own_background():
+    policy = client.get("/api/config").headers["Content-Security-Policy"]
+    assert "img-src 'self' data:" in policy and "script-src" not in policy  # pictures only, scripts still come from this site
+
+
 def test_bad_requests_are_rejected():
     assert client.post("/api/incidents/trigger", json={"scenario": "nope"}).status_code == 404
     assert client.post("/api/incidents/trigger", json={"scenario": "payment-failure", "model": "azure"}).status_code == 400
